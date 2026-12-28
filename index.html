@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Когда трамвай? Даугавпилс</title>
+<meta name="description" content="Ближайший трамвай и автобус в Даугавпилсе: откуда, куда и через сколько минут.">
+<meta name="theme-color" content="#eef1ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101513" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-title" content="Трамвай">
+<style>
+:root{--bg:#eef1ef;--card:#fff;--ink:#16201c;--soft:#5a6762;--line:#d6ddd9;--tram:#b3202c;--bus:#1d5a8f;--led:#ffb52e;--act:#16201c;--actink:#fff;
+ --num:"DIN Alternate","Bahnschrift","Roboto Condensed",system-ui,sans-serif;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#101513;--card:#1a211e;--ink:#edf2ef;--soft:#9daaa4;--line:#2e3834;--tram:#c93641;--bus:#2c72ae;--act:#edf2ef;--actink:#101513}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
+#app{max-width:540px;margin:auto;padding:max(14px,env(safe-area-inset-top)) 14px calc(92px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;text-align:left}
+:focus-visible{outline:3px solid var(--led);outline-offset:2px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+small{color:var(--soft);font-size:14px}
+[hidden]{display:none!important}
+header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+h1{font-size:22px;letter-spacing:-.02em}
+#clock{font:700 22px var(--num);font-variant-numeric:tabular-nums}
+h2{font-size:15px;color:var(--soft);font-weight:600;margin:22px 2px 8px}
+
+/* откуда — куда */
+.trip{background:var(--card);border-radius:18px;display:grid;grid-template-columns:1fr 60px;overflow:hidden}
+.pickb{padding:12px 16px;min-height:62px;display:block;width:100%}
+.pickb .k{display:block;font-size:13px;color:var(--soft)}
+.pickb .v{display:block;font-size:19px;font-weight:650;overflow-wrap:anywhere}
+.pickb.empty .v{color:var(--soft);font-weight:500}
+#pickTo{border-top:1px solid var(--line)}
+#swap{grid-column:2;grid-row:1/3;display:grid;place-items:center;border-left:1px solid var(--line)}
+.tools{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.pill{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 15px;border-radius:22px;background:var(--card);font-weight:600;font-size:15px}
+.pill svg{width:18px;height:18px}
+.pill:disabled{opacity:.45;cursor:default}
+#star[aria-pressed=true] svg{fill:var(--led);stroke:var(--led)}
+
+/* мои маршруты */
+#favs{display:flex;gap:8px;overflow-x:auto;margin:0 -14px 10px;padding:0 14px;scrollbar-width:none}#favs:empty{display:none}
+.fav{flex:0 0 auto;max-width:240px;background:var(--card);border-radius:16px;padding:11px 14px;border:2px solid transparent;min-height:92px}
+.fav[aria-pressed=true]{border-color:var(--led)}
+.ttl{display:block;font-size:15px;font-weight:600;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fav-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.big{font:700 23px/1 var(--num);white-space:nowrap}
+.ic{display:grid;place-items:center;min-width:48px;min-height:48px;color:var(--soft)}
+
+.no{display:inline-flex;align-items:center;gap:4px;color:#fff;border-radius:7px;padding:3px 8px 3px 5px;vertical-align:middle;white-space:nowrap}
+.no svg{width:17px;height:17px}.no b{font:700 18px/1.15 var(--num)}
+.no.tram{background:var(--tram)}.no.bus{background:var(--bus)}
+
+/* чем ехать */
+.kinds{display:flex;gap:4px;margin:18px 0 10px;background:var(--line);border-radius:13px;padding:3px}
+.kinds button{flex:1;text-align:center;min-height:42px;border-radius:10px;font-weight:600;font-size:15px}
+.kinds [aria-pressed=true]{background:var(--card)}
+
+/* главное табло */
+.hero{background:var(--card);border-radius:20px;overflow:hidden}
+.led{background:#0c0f0e;color:var(--led);padding:16px 18px 14px}
+.led .lab{display:block;font-size:16px;font-weight:600}
+.led strong{display:block;font:700 clamp(58px,19vw,88px)/1 var(--num);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hero-in{padding:14px 18px 6px}
+.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.line i{font-style:normal;color:var(--soft)}
+.line>span:last-child{flex:1 1 170px}
+.walk{margin:8px 0 2px;font-size:17px}
+
+.steps{list-style:none;padding:12px 0 8px;margin-top:10px;border-top:1px solid var(--line)}
+.steps li{display:grid;grid-template-columns:48px 1fr;gap:10px;padding-bottom:12px}
+.steps time{font:700 17px/1.45 var(--num);font-variant-numeric:tabular-nums}
+.steps a{color:inherit;text-underline-offset:3px;display:inline-block;padding:3px 0}
+.steps details{font-size:14px;color:var(--soft)}.steps summary{cursor:pointer;padding:7px 0;text-decoration:underline;text-underline-offset:3px;list-style:none}
+
+.list{background:var(--card);border-radius:16px;overflow:hidden}
+.row+.row{border-top:1px solid var(--line)}
+.row>summary,.row.flat{display:grid;grid-template-columns:auto 1fr auto;gap:11px;align-items:center;padding:11px 14px;min-height:60px;list-style:none}
+.row>summary{cursor:pointer}summary::-webkit-details-marker{display:none}
+.row .steps{margin:0 14px}
+.bs{display:flex;gap:4px;flex-wrap:wrap;max-width:70px}
+.mid{min-width:0}.mid b,.mid small{display:block;overflow-wrap:anywhere}
+.in{font:700 19px var(--num);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ghost{display:block;width:100%;text-align:center;min-height:48px;font-weight:600;margin-top:6px}
+.note{color:var(--soft);padding:12px 4px}
+#warn{background:var(--led);color:#1c1400;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:15px}
+#addHome{width:100%;background:var(--act);color:var(--actink);border-radius:16px;padding:14px 16px;margin-top:10px;font-weight:650}
+#addHome small{display:block;color:inherit;opacity:.8;font-weight:400}
+.solo{background:var(--card);border-radius:18px;margin-bottom:12px}
+.place{display:grid;grid-template-columns:1fr 52px;align-items:center;background:var(--card);border-radius:14px;padding:8px 0 8px 14px;margin-bottom:8px}
+.place b,.place small{display:block;overflow-wrap:anywhere}
+.main{display:block;width:100%;text-align:center;background:var(--act);color:var(--actink);min-height:50px;border-radius:14px;font-weight:650;margin-top:10px}
+footer{color:var(--soft);font-size:13px;margin-top:26px;padding:0 4px}footer a{color:inherit}
+
+nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav div{max-width:540px;margin:auto;display:flex}
+nav button{flex:1;min-height:58px;text-align:center;font-size:15px;font-weight:600;color:var(--soft);border-top:3px solid transparent;margin-top:-1px}
+nav [aria-current=page]{color:var(--ink);border-top-color:var(--tram)}
+
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:100%;max-width:540px;margin:0 auto;border-radius:0 0 22px 22px;max-height:92dvh}
+dialog::backdrop{background:#000a}
+#pick[open]{display:flex;flex-direction:column;height:92dvh}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:max(10px,env(safe-area-inset-top)) 6px 4px 16px}.dh b{font-size:20px}
+#q{width:calc(100% - 28px);margin:0 14px;min-height:54px;border-radius:14px;border:2px solid var(--line);background:var(--card);padding:0 14px;font-size:18px}
+#gps{margin:8px 14px 0;align-self:flex-start}#gpsMsg{padding:4px 18px;font-size:14px;color:var(--soft)}
+#found{overflow:auto;padding:4px 14px 20px;flex:1}
+.opt{display:block;width:100%;background:var(--card);border-radius:13px;padding:10px 14px;min-height:54px;margin-bottom:6px}
+.opt b,.opt small{display:block}
+#whenDlg{padding:18px;margin:auto;border-radius:20px;width:calc(100% - 28px);max-width:360px}
+.two{display:grid;grid-template-columns:1.2fr 1fr;gap:8px;margin-top:12px}
+.two>*{min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);padding:0 10px;width:100%;min-width:0}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>Когда трамвай?</h1><span id="clock"></span></header>
+  <p id="warn" hidden></p>
+
+  <main id="tab-go">
+    <section id="favs" aria-label="Мои маршруты"></section>
+    <div class="trip">
+      <button class="pickb" id="pickFrom" data-pick="from"><span class="k">Откуда</span><span class="v">Загружаю расписание…</span></button>
+      <button class="pickb" id="pickTo" data-pick="to"><span class="k">Куда</span><span class="v"></span></button>
+      <button id="swap" aria-label="Поменять местами"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg></button>
+    </div>
+    <div class="tools">
+      <button class="pill" id="star" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8Z"/></svg><span id="starText">В избранное</span></button>
+      <button class="pill" id="whenBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="whenText">Сейчас</span></button>
+    </div>
+    <button id="addHome" data-pick="home" hidden>Добавить дом<small>Один раз напиши адрес, дальше просто жми «Дом»</small></button>
+    <section id="results"></section>
+  </main>
+
+  <main id="tab-board" hidden>
+    <button class="pickb solo" id="boardPick" data-pick="board"><span class="k">Табло остановки</span><span class="v"></span></button>
+    <section id="boardList"></section>
+  </main>
+
+  <main id="tab-places" hidden>
+    <h2>Мои места</h2>
+    <div id="placeList"></div>
+    <button class="main" data-pick="place">Добавить место</button>
+    <button class="ghost" data-pick="home">Поменять адрес дома</button>
+    <p class="note">Места хранятся только в этом телефоне. Сайт их никуда не отправляет.</p>
+  </main>
+
+  <footer><p id="info"></p><p><a href="https://satiksme.daugavpils.lv/transports/tramvaju-saraksts" target="_blank" rel="noopener">Официальное расписание</a> · адреса © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p></footer>
+</div>
+
+<nav aria-label="Разделы"><div>
+  <button data-tab="go" aria-current="page">Поехать</button><button data-tab="board">Табло</button><button data-tab="places">Мои места</button>
+</div></nav>
+
+<dialog id="pick" aria-labelledby="pickTitle">
+  <div class="dh"><b id="pickTitle"></b><button class="ic" id="close" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <input id="q" type="search" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Улица, дом или остановка" aria-label="Улица, дом или остановка">
+  <button class="pill" id="gps"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Я сейчас тут</button>
+  <p id="gpsMsg" role="status"></p>
+  <div id="found"></div>
+</dialog>
+
+<dialog id="whenDlg" aria-label="Когда выходишь">
+  <b>Когда выходишь?</b>
+  <div class="two"><select id="day" aria-label="День"></select><input id="time" type="time" aria-label="Время"></div>
+  <button class="main" id="whenOk">Показать</button><button class="ghost" id="whenNow">Сейчас</button>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
